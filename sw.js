@@ -47,6 +47,7 @@ const SHELL = [
   "data/mazos.json",
   "data/gramatica/dudas.json",
   "data/lectura/lectura.json",
+  "data/comprension/comprension.json", // Comprensión lectora
   "audio/ru/index.json"
 ];
 

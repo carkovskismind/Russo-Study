@@ -54,6 +54,7 @@ function emptyProgress() {
     mine: {},
     ejer: {},
     lectura: {},
+    comp: {},
     current: null,
     settings: { ...DEFAULT_SETTINGS, t: 0 },
     resetAt: 0
@@ -120,6 +121,7 @@ function normalize(p) {
     mine: p.mine && typeof p.mine === "object" ? p.mine : {},
     ejer: p.ejer && typeof p.ejer === "object" ? p.ejer : {},
     lectura: p.lectura && typeof p.lectura === "object" ? p.lectura : {},
+    comp: p.comp && typeof p.comp === "object" ? p.comp : {},
     current: p.current && typeof p.current === "object" && p.current.deck ? p.current : null,
     settings: normalizeSettings(p.settings),
     resetAt: typeof p.resetAt === "number" && Number.isFinite(p.resetAt) ? p.resetAt : 0
@@ -194,6 +196,18 @@ export function merge(a, b) {
         const cur = out[key][id];
         if (!cur || (n.t || 0) > (cur.t || 0)) out[key][id] = n;
       }
+    }
+  }
+  // Comprensión lectora: se queda el mejor puntaje y el número de veces más alto;
+  // lo demás (último puntaje y fecha) viene del intento más reciente.
+  for (const src of [a, b]) {
+    for (const [id, n] of Object.entries(src.comp)) {
+      if (!n || (n.t || 0) <= resetAt) continue;
+      const cur = out.comp[id];
+      if (!cur) { out.comp[id] = n; continue; }
+      const newer = (n.t || 0) > (cur.t || 0) ? n : cur;
+      const best = (n.best | 0) > (cur.best | 0) ? n : cur;
+      out.comp[id] = { ...newer, best: best.best | 0, bestT: best.bestT || best.t || 0, n: Math.max(n.n | 0, cur.n | 0) };
     }
   }
   // Tema actual: gana el más reciente.
@@ -542,6 +556,19 @@ export class Store {
 
   setLectura(id) {
     this.p.lectura[id] = { done: 1, t: Date.now() };
+    this.save();
+  }
+
+  // --- Comprensión lectora: mejor puntaje (y su fecha), último puntaje y veces ---
+  comp(id) {
+    return this.p.comp[id] || null;
+  }
+
+  setComp(id, ok, tot) {
+    const prev = this.p.comp[id] || { best: 0, n: 0, bestT: 0 };
+    const now = Date.now();
+    const mejor = (prev.n | 0) === 0 || ok > (prev.best | 0);
+    this.p.comp[id] = { best: mejor ? ok : prev.best | 0, bestT: mejor ? now : prev.bestT || 0, tot, last: ok, n: (prev.n | 0) + 1, t: now };
     this.save();
   }
 
