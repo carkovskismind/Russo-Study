@@ -487,6 +487,33 @@ setTimeout(window.hideSplash,10000)})();
     </label>
   </section>
 
+  <!-- 4.2.4 · Avisos: solo dentro del APK de Android -->
+  <section class="panel set-sec av-sec" id="avisos-sec" hidden style="--sc: #e9b293" aria-labelledby="avisos-title">
+    <h2 id="avisos-title" class="label set-h"><i aria-hidden="true"></i>Avisos</h2>
+    <div class="av-bloq" id="av-bloq" role="status" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 9.3-5"/><path d="M18 8c0 7 3 9 3 9H7"/><path d="M3 17s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/><path d="M3 3l18 18"/></svg>
+      <b>Las notificaciones están apagadas</b>
+      <p>Tu celular no deja que Ruso de bolsillo te mande avisos. Si quieres el recordatorio, actívalas en los ajustes del celular:<span class="av-ruta">Apps › Ruso de bolsillo › Notificaciones</span></p>
+    </div>
+    <label class="field field-row switch-row av-sw-row" for="opt-aviso">
+      <span>Recordatorio diario<small>Un aviso a la hora que elijas, solo si ese día todavía no practicaste.</small></span>
+      <input type="checkbox" id="opt-aviso" class="switch av-sw">
+    </label>
+    <label class="field field-row av-hora-row" for="opt-aviso-hora">
+      <span>Hora del aviso</span>
+      <span class="av-hora-btn"><span class="av-hora-v">7:00</span><span class="av-hora-ap">p. m.</span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><input type="time" id="opt-aviso-hora" class="av-hora" value="19:00" step="300"></span>
+    </label>
+    <div class="fon-preview av-preview" aria-hidden="true">
+      <span class="muted">Se ve así:</span>
+      <div class="av-notif">
+        <img class="av-ic" src="icons/icon-192.png" alt="">
+        <div class="av-top"><span class="av-t">Ruso de bolsillo</span><span class="av-when">· ahora</span></div>
+        <div class="av-x">Tu práctica de hoy te espera: <span class="num">15</span> palabras 🙂</div>
+      </div>
+    </div>
+    <p class="muted av-nota">Puedes apagarlo cuando quieras.</p>
+  </section>
+
   <section class="panel set-sec" style="--sc: #f2c14e" aria-labelledby="decks-title">
     <h2 id="decks-title" class="label set-h"><i aria-hidden="true"></i>Temas en tu práctica diaria</h2>
     <p class="muted">Los temas marcados entran en «para hoy».</p>
