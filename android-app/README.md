@@ -32,7 +32,7 @@ Drive y compartir el **enlace**.
 
 - `capacitor.config.json`: `appId com.carkovskismind.russostudy.beta`, `server.url` de la beta, navegación permitida solo a `ruso-de-bolsillo.netlify.app` y `*.supabase.co`.
 - `www/index.html`: pantalla «Sin conexión» (solo se usa si la beta no carga).
-- `android/`: proyecto Android generado por `npx cap add android` y ajustado (íconos adaptativos fondo `#0B0B0C` + «Я» turquesa `#4AF2D5`, pantalla de arranque oscura, orientación vertical, barra de estado oscura, atrás del sistema ligado a la History API en `MainActivity.java`).
+- `android/`: proyecto Android generado por `npx cap add android` y ajustado (íconos adaptativos con el icono 4.2.4 (fondo `#4936E0`, «Я» con sombrero y globo «да»), pantalla de arranque oscura, orientación vertical, barra de estado oscura, atrás del sistema ligado a la History API en `MainActivity.java`).
 - El APK se firma con una llave de **depuración** fija guardada en el secreto `ANDROID_DEBUG_KEYSTORE` del repositorio (el .keystore en base64, contraseña `android`, alias `androiddebugkey`). Con ella cada APK nuevo se instala encima del anterior. Si el secreto no existe, Gradle crea una llave distinta en cada build y hay que desinstalar antes de actualizar.
 - `versionCode` es el número de corrida del flujo y `versionName` la versión de la beta (en el flujo).
 - Recordatorio diario (4.2.4): plugin propio `Recordatorio` (`RecordatorioPlugin.java`, `Recordatorio.java`, `RecordatorioReceiver.java`). La alarma la programa el aparato (no necesita servicios de Google); a la hora del aviso pregunta a Supabase con `practico_hoy_beta(clave, día)` si la cuenta ya practicó y solo avisa si no (sin internet, avisa igual). Ícono chico: `res/drawable/ic_stat_ruso.xml`.
