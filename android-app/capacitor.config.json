@@ -22,10 +22,6 @@
       "style": "DARK",
       "backgroundColor": "#0B0B0C",
       "overlaysWebView": false
-    },
-    "LocalNotifications": {
-      "smallIcon": "ic_stat_ruso",
-      "iconColor": "#4AF2D5"
     }
   }
 }

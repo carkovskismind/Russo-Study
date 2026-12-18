@@ -19,6 +19,7 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
+        registerPlugin(RecordatorioPlugin.class); // 4.2.4 · recordatorio diario
         super.onCreate(savedInstanceState);
 
         // Fondo oscuro detrás de las barras del sistema (también cuando la página es clara).
