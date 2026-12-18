@@ -22,8 +22,11 @@ android {
     // desinstalar. El flujo la saca del secreto ANDROID_DEBUG_KEYSTORE; si no existe,
     // Gradle usa su llave de depuración de siempre.
     def llaveFija = System.getenv("APK_KEYSTORE_PATH")
-    if (llaveFija && file(llaveFija).exists()) {
-        signingConfigs {
+    // Llave de publicación para Google Play (.aab). Sale de los secretos del repositorio;
+    // si no están, el .aab no se firma y el flujo no lo construye.
+    def llavePlay = System.getenv("PLAY_KEYSTORE_PATH")
+    signingConfigs {
+        if (llaveFija && file(llaveFija).exists()) {
             debug {
                 storeFile file(llaveFija)
                 storePassword "android"
@@ -31,9 +34,18 @@ android {
                 keyPassword "android"
             }
         }
+        if (llavePlay && file(llavePlay).exists()) {
+            release {
+                storeFile file(llavePlay)
+                storePassword System.getenv("PLAY_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("PLAY_KEY_ALIAS") ?: "subida"
+                keyPassword System.getenv("PLAY_KEY_PASSWORD") ?: System.getenv("PLAY_KEYSTORE_PASSWORD")
+            }
+        }
     }
     buildTypes {
         release {
+            if (llavePlay && file(llavePlay).exists()) signingConfig signingConfigs.release
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }

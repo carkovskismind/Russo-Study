@@ -36,7 +36,7 @@ jobs:
         uses: android-actions/setup-android@v3
         with:
           # El paquete «tools» que se instala por defecto ya no existe y hacía fallar el paso.
-          packages: "platform-tools platforms;android-35 build-tools;35.0.0"
+          packages: "platform-tools platforms;android-36 build-tools;36.0.0"
 
       - name: Instalar dependencias
         run: npm ci
@@ -63,6 +63,38 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon
+
+      - name: Llave de Google Play
+        env:
+          LLAVE_PLAY: ${{ secrets.PLAY_UPLOAD_KEYSTORE }}
+          CLAVE_PLAY: ${{ secrets.PLAY_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$LLAVE_PLAY" ] && [ -n "$CLAVE_PLAY" ]; then
+            echo "$LLAVE_PLAY" | base64 -d > "$RUNNER_TEMP/play.keystore"
+            echo "PLAY_KEYSTORE_PATH=$RUNNER_TEMP/play.keystore" >> "$GITHUB_ENV"
+          else
+            echo "::notice::Sin los secretos PLAY_UPLOAD_KEYSTORE y PLAY_KEYSTORE_PASSWORD: no se arma el .aab para Google Play."
+          fi
+
+      - name: Construir .aab para Google Play
+        if: env.PLAY_KEYSTORE_PATH != ''
+        working-directory: android-app/android
+        env:
+          APK_VERSION_CODE: ${{ github.run_number }}
+          APK_VERSION_NAME: "4.2.4"
+          PLAY_KEYSTORE_PASSWORD: ${{ secrets.PLAY_KEYSTORE_PASSWORD }}
+        run: |
+          ./gradlew bundleRelease --no-daemon
+          cp app/build/outputs/bundle/release/app-release.aab ../ruso-de-bolsillo-beta.aab
+
+      - name: Subir el .aab
+        if: env.PLAY_KEYSTORE_PATH != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: ruso-de-bolsillo-beta-aab
+          path: android-app/ruso-de-bolsillo-beta.aab
+          if-no-files-found: error
+          retention-days: 30
 
       - name: Nombrar el APK
         run: cp android/app/build/outputs/apk/debug/app-debug.apk russo-study-beta.apk
