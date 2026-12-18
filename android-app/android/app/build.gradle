@@ -9,7 +9,7 @@ android {
         targetSdkVersion rootProject.ext.targetSdkVersion
         // El flujo «Construir APK» pasa el número de corrida para que cada APK pueda
         // instalarse encima del anterior.
-        versionCode (System.getenv("APK_VERSION_CODE") ?: "1").toInteger()
+        versionCode Integer.parseInt(System.getenv("APK_VERSION_CODE") ?: "1")
         versionName System.getenv("APK_VERSION_NAME") ?: "1.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
