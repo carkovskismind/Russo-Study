@@ -1,0 +1,82 @@
+name: Construir APK
+
+# APK de depuración de la beta de Russo Study (envoltorio Capacitor que abre
+# https://ruso-de-bolsillo.netlify.app/beta/). No lleva llaves secretas:
+# se firma con la llave de depuración guardada en el secreto ANDROID_DEBUG_KEYSTORE
+# (si no está, con la que Gradle crea en el runner y no se puede instalar encima).
+on:
+  workflow_dispatch:
+  release:
+    types: [published]
+
+permissions:
+  contents: write # solo para adjuntar el .apk a un release publicado
+
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: android-app
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: android-app/package-lock.json
+
+      - name: Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          # El paquete «tools» que se instala por defecto ya no existe y hacía fallar el paso.
+          packages: "platform-tools platforms;android-35 build-tools;35.0.0"
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Sincronizar Capacitor
+        run: npx cap sync android
+
+      - name: Llave fija de firma
+        env:
+          LLAVE: ${{ secrets.ANDROID_DEBUG_KEYSTORE }}
+        run: |
+          if [ -n "$LLAVE" ]; then
+            echo "$LLAVE" | base64 -d > "$RUNNER_TEMP/debug.keystore"
+            echo "APK_KEYSTORE_PATH=$RUNNER_TEMP/debug.keystore" >> "$GITHUB_ENV"
+          else
+            echo "::warning::Sin el secreto ANDROID_DEBUG_KEYSTORE: este APK no se podrá instalar encima del anterior."
+          fi
+
+      - name: Construir APK de depuración
+        working-directory: android-app/android
+        env:
+          APK_VERSION_CODE: ${{ github.run_number }}
+          APK_VERSION_NAME: "4.2.4"
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Nombrar el APK
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk russo-study-beta.apk
+
+      - name: Subir el APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: russo-study-beta-apk
+          path: android-app/russo-study-beta.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Adjuntar al release
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ github.event.release.tag_name }}" russo-study-beta.apk --clobber

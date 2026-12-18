@@ -1,0 +1,31 @@
+{
+  "appId": "com.carkovskismind.russostudy.beta",
+  "appName": "Russo Study Beta",
+  "webDir": "www",
+  "backgroundColor": "#0B0B0C",
+  "server": {
+    "url": "https://ruso-de-bolsillo.netlify.app/beta/",
+    "androidScheme": "https",
+    "cleartext": false,
+    "allowNavigation": [
+      "ruso-de-bolsillo.netlify.app",
+      "*.supabase.co"
+    ],
+    "errorPath": "index.html"
+  },
+  "android": {
+    "backgroundColor": "#0B0B0C",
+    "allowMixedContent": false
+  },
+  "plugins": {
+    "StatusBar": {
+      "style": "DARK",
+      "backgroundColor": "#0B0B0C",
+      "overlaysWebView": false
+    },
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_ruso",
+      "iconColor": "#4AF2D5"
+    }
+  }
+}
