@@ -1,7 +1,7 @@
 import { Store, IS_BETA } from "./store.js";
 import { schedule, endOfDay, startOfDay, dateKey, DAY } from "./srs.js";
 
-const APP_VERSION = "4.2.3";
+const APP_VERSION = "4.2.4";
 // Botón «Reportar falla». Está activo en la beta; para activarlo también en la versión real, cambia a true.
 const REPORT_BUTTON = IS_BETA || false;
 
@@ -35,6 +35,8 @@ const state = {
   dudas: {},
   ej: {},
   lectura: null,
+  comp: [], // Comprensión lectora: lecturas de data/comprension/comprension.json
+  cp: null, // la lectura abierta
   leer: { step: 0, sel: 0 },
   ruta: null,
   paradas: null,
@@ -140,7 +142,7 @@ function toast(msg) {
   toast.t = setTimeout(() => (el.hidden = true), 2600);
 }
 
-const VIEWS = ["home", "modulo", "temas", "mapa", "tema", "palabra", "study", "frase", "dialogo", "cajas", "gram", "reto", "leer", "done", "fin", "settings"];
+const VIEWS = ["home", "modulo", "temas", "mapa", "tema", "palabra", "study", "frase", "dialogo", "cajas", "gram", "reto", "leer", "comp", "done", "fin", "cfin", "settings"];
 const NAV_VIEWS = { home: "home", temas: "temas", modulo: "temas", mapa: "temas", settings: "settings" };
 
 function show(view) {
@@ -156,6 +158,7 @@ function show(view) {
   document.body.classList.toggle("on-mapa", view === "mapa");
   document.body.classList.toggle("on-palabra", view === "palabra");
   if (view === "done") renderDoneLogin();
+  if (view !== "comp" && state.cp && state.cp.play) compStop();
   window.scrollTo(0, 0);
   syncHistory();
   if (view === "home" && state.updatePending) setTimeout(() => location.reload(), 300);
@@ -296,6 +299,8 @@ function appBack() {
     case "frase": return $("#frase-close").click();
     case "dialogo": return $("#dialogo-close").click();
     case "cajas": return $("#cajas-close").click();
+    case "comp": return compClose();
+    case "cfin": return compFinEnd();
     case "gram": return $("#gram-back").click();
     case "reto": return retoBack();
     case "done": return doneContinue();
@@ -456,6 +461,11 @@ async function loadDecks() {
     const r = await fetch("data/lectura/lectura.json", { cache: "no-cache" });
     if (r.ok) state.lectura = await r.json();
   } catch (e) { console.warn("lectura", e); }
+  // Comprensión lectora: historias cortas por tema (opcional).
+  try {
+    const r = await fetch("data/comprension/comprension.json", { cache: "no-cache" });
+    if (r.ok) { const j = await r.json(); state.comp = Array.isArray(j.lecturas) ? j.lecturas : []; }
+  } catch (e) { console.warn("comprension", e); }
   await Promise.all((manifest.ejercicios || []).map(async (id) => {
     try {
       const r = await fetch(`data/ejercicios/${id}.json`, { cache: "no-cache" });
@@ -1132,6 +1142,7 @@ function tileHtml(deck) {
         ${words ? `<button class="tb-btn tb-go" type="button" data-mode="words" data-deck="${esc(deck.id)}"${words.off ? " disabled" : ""}><span class="tb-btn-t"><b>Practicar${forToday ? ` · <span class="num">${forToday}</span> para hoy` : ""}</b><span>${forToday ? `Primero ves cada palabra nueva; luego eliges entre <span class="num">4</span> opciones.` : "Por hoy no hay palabras pendientes en este tema."}</span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>` : ""}
       </span>
       ${small.length ? `<div class="tm-ejs" role="group" aria-label="Más ejercicios">${small.join("")}</div>` : ""}
+      ${compEntryHtml(deck)}
     </div>
   </article>`;
 }
@@ -1273,6 +1284,7 @@ function startMode(deck, key, first, keepCurrent) {
   if (key === "cajas") return startCajas(deck, first);
   if (key === "reto") return openReto(deck);
   if (key === "audio") return startAudio(deck);
+  if (key === "lectura") return startComp(deck);
 }
 
 // Abre un tema en la cuadrícula: el cuadrado crece y los demás se acomodan
@@ -1884,28 +1896,40 @@ function checkRuVoice() {
   setTimeout(() => { ss.removeEventListener("voiceschanged", once); if (!ss.getVoices().length) showAudioNote("voz"); }, 1500);
 }
 
-function speakFallback(clean, rate, btn) {
+function speakFallback(clean, rate, btn, fin) {
   checkRuVoice();
-  if (!("speechSynthesis" in window)) return;
+  if (!("speechSynthesis" in window)) { if (fin) setTimeout(fin, 400); return; }
   window.speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(clean);
   u.lang = "ru-RU";
   const voice = window.speechSynthesis.getVoices().find((v) => v.lang && v.lang.toLowerCase().startsWith("ru"));
   if (voice) u.voice = voice;
   u.rate = rate;
-  if (btn) {
-    setPlaying(btn);
-    const done = () => { if (playingBtn === btn) clearPlaying(); };
-    u.onend = done;
-    u.onerror = done;
-  }
+  if (btn) setPlaying(btn);
+  const done = () => { if (btn && playingBtn === btn) clearPlaying(); if (fin) fin(); };
+  u.onend = done;
+  u.onerror = done;
   window.speechSynthesis.speak(u);
 }
 
-function speak(text, rate = 0.9) {
+// onEnd (opcional): se llama al terminar de sonar, solo si nada más empezó a sonar
+// después (la lectura completa de Comprensión lectora encadena así sus líneas).
+let speakToken = 0;
+function stopSpeech() {
+  speakToken++;
+  clearPlaying();
+  if (currentAudio) { try { currentAudio.pause(); } catch (e) { /* nada */ } currentAudio = null; }
+  if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+}
+
+function speak(text, rate = 0.9, onEnd = null) {
   if (!canSpeak()) return;
   const clean = plain(text).replace(/\(.*?\)/g, "").replace(/[/·]/g, ",").replace(/—/g, ",").trim();
   if (!clean) return;
+  // Otro audio interrumpe la lectura completa de Comprensión lectora.
+  if (!onEnd && state.cp && state.cp.play) compStop(true);
+  const tok = ++speakToken;
+  const fin = onEnd ? () => { if (tok === speakToken) onEnd(); } : null;
   if (navigator.onLine === false) showAudioNote("red");
   loadAudioIndex();
   const btn = clickedBtn;
@@ -1914,7 +1938,7 @@ function speak(text, rate = 0.9) {
   if (currentAudio) { try { currentAudio.pause(); } catch (e) { /* nada */ } currentAudio = null; }
   if ("speechSynthesis" in window) window.speechSynthesis.cancel();
   const id = audioIndex && Object.prototype.hasOwnProperty.call(audioIndex, clean) ? audioIndex[clean] : null;
-  if (!id || typeof Audio === "undefined") { speakFallback(clean, rate, btn); return; }
+  if (!id || typeof Audio === "undefined") { speakFallback(clean, rate, btn, fin); return; }
   try {
     const a = new Audio(`audio/ru/${id}.mp3`);
     a.playbackRate = Math.min(1.25, Math.max(0.5, rate / 0.9));
@@ -1922,21 +1946,21 @@ function speak(text, rate = 0.9) {
     if ("webkitPreservesPitch" in a) a.webkitPreservesPitch = true;
     currentAudio = a;
     setPlaying(btn);
-    a.addEventListener("ended", () => { if (currentAudio === a) { currentAudio = null; if (playingBtn === btn) clearPlaying(); } });
-    a.addEventListener("error", () => { if (currentAudio === a) { currentAudio = null; speakFallback(clean, rate, btn); } });
+    a.addEventListener("ended", () => { if (currentAudio === a) { currentAudio = null; if (playingBtn === btn) clearPlaying(); if (fin) fin(); } });
+    a.addEventListener("error", () => { if (currentAudio === a) { currentAudio = null; speakFallback(clean, rate, btn, fin); } });
     const pr = a.play();
     if (pr && pr.catch) {
       pr.catch((err) => {
         if (currentAudio !== a) return;
         currentAudio = null;
         // Autoplay bloqueado (sin gesto): en silencio, sin ruido.
-        if (err && err.name === "NotAllowedError") { if (playingBtn === btn) clearPlaying(); return; }
-        speakFallback(clean, rate, btn);
+        if (err && err.name === "NotAllowedError") { if (playingBtn === btn) clearPlaying(); if (onEnd && state.cp && state.cp.play) compStop(true); return; }
+        speakFallback(clean, rate, btn, fin);
       });
     }
   } catch (err) {
     currentAudio = null;
-    speakFallback(clean, rate, btn);
+    speakFallback(clean, rate, btn, fin);
   }
 }
 
@@ -2428,6 +2452,8 @@ function backTo(where) {
     show("reto");
   } else if (where === "fin") {
     openFin();
+  } else if (where === "cfin" && state.cp) {
+    show("cfin");
   } else if (where === "tema" && state.currentDeck) {
     renderTema();
     show("tema");
@@ -2973,7 +2999,7 @@ function dicHtml() {
         </div>
         <button class="dic-add${on ? " on" : ""}" type="button" data-dadd="${i}" aria-pressed="${on}">${on ? "En Mis palabras" : "+ Repasar"}</button>
       </div>
-      ${why ? `<span class="dic-why"><b>Cambió:</b> ${esc(why)}</span>` : ""}
+      ${why ? `<span class="dic-why"><b>Cambió:</b> ${state.dic.ruWhy ? ruRuns(why) : esc(why)}</span>` : ""}
     </div>`;
   }).join("")}</div>`;
 }
@@ -2994,6 +3020,7 @@ function dicClick(e) {
     deck: dic.deck.id, frase: dic.f.texto || "", fraseFon: dic.f.fonetica || "", fraseEs: dic.f.es || ""
   }, on);
   rebuildMine();
+  if (dic.comp && state.cp) { if (on) state.cp.added.add(id); else state.cp.added.delete(id); }
   $("#sheet-body").innerHTML = dicHtml();
   const again = $(`#sheet-body [data-dadd="${i}"]`);
   if (again) again.focus();
@@ -3265,6 +3292,461 @@ function finishEjer(title, summary, returnTo) {
   $("#done-summary").textContent = summary;
   state.doneReturn = returnTo;
   show("done");
+}
+
+// ---------- Comprensión lectora (maqueta aprobada el 14 dic, diseño C «cómic en viñetas») ----------
+// Una historia corta por tema: cada escena es una viñeta (día caqui, noche azul), la narración
+// va en el recuadro amarillo y el diálogo en globos. El altavoz lee toda la historia (la tortuga,
+// más lento) y la línea que suena lleva la pastilla «suena». ⌄ abre la fonética y el español de
+// una línea (una a la vez). Tocar una palabra abre el Diccionario con «+ Repasar». Después,
+// 3 preguntas de 4 opciones: al acertar avanza sola (≈1 s); al fallar se queda con la explicación.
+
+const CP_X = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
+const CP_CHEV = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>`;
+const CP_PAUSE = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg>`;
+const CP_SUN = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/></svg>`;
+const CP_MOON = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 14.5A7.5 7.5 0 1 1 9.5 4.5a6 6 0 0 0 10 10z"/></svg>`;
+const CP_WAVES = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 10v4M9.5 7v10M14 9v6M18.5 11v2"/></svg>`;
+const CP_BOOK = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.5C10 5 7 4.5 4 5v13c3-.5 6 0 8 1.5M12 6.5c2-1.5 5-2 8-1.5v13c-3-.5-6 0-8 1.5M12 6.5v13"/></svg>`;
+const CP_GO = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>`;
+const CP_RU_WORD = /[а-яё́]+/gi;
+const CP_GAP_MS = 350; // pausa entre líneas al leer la historia completa
+
+// El ruso de un texto en español con su letra (PT Sans): «звать → зову́т» va junto.
+function ruRuns(t) {
+  return esc(t).replace(/[а-яё́]+(?:(?:\s*→\s*|\s+)[а-яё́]+)*/gi, (w) => `<span lang="ru">${w}</span>`);
+}
+
+function compOf(deck) {
+  if (!deck || deck.unitKey || deck.mine) return null;
+  return (state.comp || []).find((l) => l && l.tema === deck.id && Array.isArray(l.escenas) && Array.isArray(l.preguntas)) || null;
+}
+
+// Entrada A: al final del tema abierto en «Tus temas» (solo si el tema tiene historia).
+function compEntryHtml(deck) {
+  const lec = compOf(deck);
+  if (!lec) return "";
+  return `<div class="tm-lect"><button class="tb-btn tb-lect" type="button" data-mode="lectura" data-deck="${esc(deck.id)}"><span class="tb-ic" aria-hidden="true">${CP_BOOK}</span><span class="tb-btn-t"><b>Comprensión lectora</b><span><span class="tb-ru-s" lang="ru">${esc(lec.titulo)}</span> · una historia corta con audio y ${nN(lec.preguntas.length)} preguntas para ver cuánto entiendes.</span></span>${CP_GO}</button><p class="tm-lect-note">Mejor al final, cuando ya viste sus palabras. Está abierta como todo lo demás.</p></div>`;
+}
+
+// Frases de una línea («Меня́ зову́т Ма́ша.»), para la hoja Diccionario.
+function compSentences(t) {
+  return String(t || "").trim().split(/(?<=[.!?])\s+/).filter(Boolean);
+}
+
+// Líneas en orden, con sus palabras (para tocarlas) y su escena.
+function compLines(lec) {
+  const dic = new Map((lec.diccionario || []).map((d) => [norm(d.ficha), d]));
+  const out = [];
+  lec.escenas.forEach((sc, si) => {
+    (sc.lineas || []).forEach((l) => {
+      const words = [];
+      const html = esc(l.ru).replace(CP_RU_WORD, (w) => {
+        const wi = words.length;
+        words.push(w);
+        return `<span class="lw" role="button" tabindex="0" data-w="${out.length}-${wi}">${w}</span>`;
+      });
+      out.push({ ...l, i: out.length, si, html, words, dic });
+    });
+  });
+  return out;
+}
+
+function startComp(deck) {
+  const lec = compOf(deck);
+  if (!lec) return;
+  const tot = lec.preguntas.length;
+  const returnTo = state.view === "tema" ? "tema" : state.view;
+  conParcial("comp", lec.id, (sv) => {
+    if (!Number.isInteger(sv.i) || sv.i < 1 || sv.i >= tot) return "";
+    const ok = sv.ok | 0, bad = sv.bad | 0;
+    return `Ya leíste la historia. Vas en la pregunta ${nN(sv.i + 1)} de ${nN(tot)} (${nN(ok)} ${plu(ok, "acierto", "aciertos")}, ${nN(bad)} ${plu(bad, "error", "errores")}).`;
+  }, (sv) => {
+    compBegin(deck, lec, returnTo);
+    const cp = state.cp;
+    cp.q = { i: sv.i, ok: sv.ok | 0, bad: sv.bad | 0, choice: null, timer: null, opts: cp.q.opts };
+    (Array.isArray(sv.w) ? sv.w : []).forEach((w) => cp.touched.add(String(w)));
+    cp.phase = "q";
+    renderComp();
+  }, () => compBegin(deck, lec, returnTo));
+}
+
+function compBegin(deck, lec, returnTo) {
+  const old = state.cp;
+  if (old) clearTimeout(old.q.timer);
+  state.cp = {
+    deck, lec, returnTo: returnTo || "temas",
+    lines: compLines(lec),
+    phase: "leer",
+    open: null, // línea con la ayuda ⌄ abierta
+    word: null, // palabra resaltada («l-w»)
+    play: null, // { idx, rate } mientras suena la historia
+    touched: new Set(),
+    added: new Set(),
+    q: compNewQ(lec)
+  };
+  show("comp");
+  renderComp();
+}
+
+function compNewQ(lec) {
+  // Las opciones se revuelven al mostrar; las preguntas van en orden.
+  return { i: 0, ok: 0, bad: 0, choice: null, timer: null, opts: lec.preguntas.map((p) => shuffle(p.opciones)) };
+}
+
+function compHeadHtml(sub) {
+  return `<header class="practice-head st-head">
+    <button class="circle-btn" type="button" data-cp="close" aria-label="Salir de comprensión lectora">${CP_X}</button>
+    <div class="tm-ttl">
+      <div class="h-sec-head"><h1 class="h-sec-t">Comprensión lectora${UNDERLINE}</h1><span class="h-sec-ru" lang="ru">чте́ние</span></div>
+      <span class="tm-sub">${sub}</span>
+    </div>
+  </header>`;
+}
+
+function renderComp() {
+  const cp = state.cp;
+  if (!cp) return;
+  const main = $("#view-comp");
+  if (cp.phase === "q") {
+    main.className = "view view-study a2-study lec-v";
+    main.innerHTML = compQHtml();
+    return;
+  }
+  main.className = "view view-study a2-study lec-v lec-calm dz dz-c";
+  main.innerHTML = compLeerHtml();
+}
+
+function compLeerHtml() {
+  const { deck, lec, lines } = state.cp;
+  const pos = state.ruta ? rutaPos(deck.id) : null;
+  const sub = `${pos ? `Tema ${nN(pos.label)} · ` : ""}${esc(deck.title)}`;
+  const speakOk = canSpeak();
+  const card = `<article class="lec-card card-frame pal-pe sh3d dz-title"><div class="card-meta"><span class="card-badge q">Comprensión ${nN(lec.n || 1)} · ${esc(lec.tema_es || deck.title)}</span><span class="lec-count">${nN(lines.length)} líneas · ${nN(lec.preguntas.length)} preguntas</span></div><div class="lec-th"><div><h2 class="lec-ttl" lang="ru">${esc(lec.titulo)}</h2><span class="lec-ttl-es">${esc(lec.titulo_es || "")}</span></div>${speakOk ? `<span class="pair">${compAudioBtns()}</span>` : ""}</div></article>`;
+  const panels = lec.escenas.map((sc, si) => {
+    const body = lines.filter((L) => L.si === si).map((L) => compLineHtml(L, sc)).join("");
+    return `<section class="dz-panel card-frame pal-${sc.momento === "noche" ? "bl" : "kh"}" aria-label="Escena ${sc.n || si + 1}">${body}</section>`;
+  }).join("");
+  return `${compHeadHtml(sub)}
+  <p class="lec-tip">Toca una palabra y ves qué significa. Toca <span class="lec-tip-ic">${CP_CHEV}</span> para ver la fonética y el español de esa línea.</p>
+  ${card}<div class="dz-story">${panels}</div>
+  <div class="lec-foot">
+    <button class="btn btn-primary btn-wide" type="button" data-cp="preguntas">Responder ${nN(lec.preguntas.length)} preguntas</button>
+    <button class="menu-item menu-quiet" type="button" data-cp="close">Salir de comprensión lectora</button>
+  </div>`;
+}
+
+function compAudioBtns() {
+  const p = state.cp.play;
+  const normal = p && p.rate !== 0.55;
+  return `<button class="audio-btn${normal ? " playing" : ""}" type="button" data-cp="play" aria-label="${normal ? "Pausar" : "Escuchar toda la historia"}">${normal ? CP_PAUSE : SPEAKER}</button><button class="slow-btn${p && !normal ? " playing" : ""}" type="button" data-cp="slow" aria-label="${p && !normal ? "Pausar" : "Escuchar más lento"}">${TURTLE}</button>`;
+}
+
+function compNameHtml(L, now) {
+  const per = (state.cp.lec.personajes || {})[L.quien] || {};
+  const n = `<span class="dz-bal-n" lang="ru">${esc(per.nombre || L.quien)}</span>`;
+  return now ? `<span class="dz-bal-h">${n}<span class="dz-now">${CP_WAVES}suena</span></span>` : n;
+}
+
+function compLineHtml(L, sc) {
+  const cp = state.cp;
+  const open = cp.open === L.i;
+  const now = !!cp.play && cp.play.idx === L.i;
+  const html = cp.word ? L.html.replace(`class="lw" role="button" tabindex="0" data-w="${cp.word}"`, `class="lw on" role="button" tabindex="0" data-w="${cp.word}"`) : L.html;
+  const row = `<div class="lec-row"><span class="lec-ru" lang="ru">${html}</span><button class="lec-more" type="button" data-cp-more="${L.i}" aria-expanded="${open}" aria-label="Fonética y español de esta línea">${CP_CHEV}</button></div>`;
+  const help = `<div class="lec-help"${open ? "" : " hidden"}>${L.fonetica && fonOn() ? `<span class="lec-fon">${esc(L.fonetica)}</span>` : ""}<span class="lec-es">${esc(L.es)}</span></div>`;
+  const cur = now ? ` aria-current="true"` : "";
+  if (L.quien === "narr") {
+    return `<div class="lec-line lec-narr dz-cap${open ? " open" : ""}${now ? " now" : ""}" data-li="${L.i}"${cur}><span class="dz-cap-ic" aria-hidden="true">${sc.momento === "noche" ? CP_MOON : CP_SUN}</span><span class="lec-narr-tag">Narración</span>${row}${help}</div>`;
+  }
+  const per = (cp.lec.personajes || {})[L.quien] || {};
+  return `<div class="dz-bal-w ${per.lado === "der" ? "dz-i" : "dz-m"}" data-bw="${L.i}">${compNameHtml(L, now)}<div class="lec-line dz-bal${open ? " open" : ""}${now ? " now" : ""}" data-li="${L.i}"${cur}>${row}${help}</div></div>`;
+}
+
+// Marca en pantalla lo que suena (sin volver a dibujar todo: no se pierde el foco ni el scroll).
+function compMarks() {
+  const cp = state.cp;
+  if (!cp || cp.phase !== "leer") return;
+  const pair = $("#view-comp .lec-th .pair");
+  if (pair) pair.innerHTML = compAudioBtns();
+  const idx = cp.play ? cp.play.idx : -1;
+  for (const el of $$("#view-comp .lec-line")) {
+    const i = Number(el.dataset.li);
+    const now = i === idx;
+    if (el.classList.contains("now") === now) continue;
+    el.classList.toggle("now", now);
+    if (now) el.setAttribute("aria-current", "true"); else el.removeAttribute("aria-current");
+    const w = el.closest(".dz-bal-w");
+    if (w) {
+      const h = w.querySelector(".dz-bal-h, .dz-bal-n");
+      if (h) h.outerHTML = compNameHtml(cp.lines[i], now);
+    }
+  }
+}
+
+function compPlay(rate) {
+  const cp = state.cp;
+  if (!cp) return;
+  if (cp.play && cp.play.rate === rate) return compStop();
+  // Cambiar de velocidad sigue desde la línea que sonaba.
+  cp.play = { idx: cp.play ? cp.play.idx : 0, rate };
+  compSpeakLine();
+}
+
+function compSpeakLine() {
+  const cp = state.cp;
+  const p = cp && cp.play;
+  if (!p) return;
+  const L = cp.lines[p.idx];
+  if (!L) return compStop();
+  compMarks();
+  clickedBtn = null;
+  speak(L.ru, p.rate, () => {
+    if (state.cp !== cp || cp.play !== p) return;
+    p.idx++;
+    if (p.idx >= cp.lines.length) return compStop();
+    compMarks();
+    setTimeout(() => { if (state.cp === cp && cp.play === p) compSpeakLine(); }, CP_GAP_MS);
+  });
+}
+
+// keepSpeech: otro audio ya empezó (no hay que callarlo).
+function compStop(keepSpeech = false) {
+  const cp = state.cp;
+  if (!cp || !cp.play) return;
+  cp.play = null;
+  if (!keepSpeech) stopSpeech();
+  compMarks();
+}
+
+function compToggleHelp(i) {
+  const cp = state.cp;
+  cp.open = cp.open === i ? null : i;
+  for (const el of $$("#view-comp .lec-line")) {
+    const on = Number(el.dataset.li) === cp.open;
+    el.classList.toggle("open", on);
+    const b = el.querySelector(".lec-more");
+    if (b) b.setAttribute("aria-expanded", String(on));
+    const h = el.querySelector(".lec-help");
+    if (h) h.hidden = !on;
+  }
+}
+
+function compWord(el) {
+  const cp = state.cp;
+  const [li, wi] = el.dataset.w.split("-").map(Number);
+  const L = cp.lines[li];
+  const w = L && L.words[wi];
+  if (!w) return;
+  for (const x of $$("#view-comp .lw.on")) x.classList.remove("on");
+  el.classList.add("on");
+  cp.word = el.dataset.w;
+  const d = L.dic.get(norm(w));
+  if (!d) return;
+  cp.touched.add(norm(d.ficha));
+  // Arriba, la frase de la línea donde está la palabra (con su fonética y su español).
+  const ru = compSentences(L.ru), fon = compSentences(L.fonetica), es = compSentences(L.es);
+  let k = 0;
+  if (ru.length > 1) {
+    let n = 0;
+    for (let s = 0; s < ru.length; s++) {
+      n += (ru[s].match(CP_RU_WORD) || []).length;
+      if (wi < n) { k = s; break; }
+    }
+  }
+  const one = ru.length > 1;
+  const f = {
+    texto: one ? ru[k] : L.ru,
+    fonetica: one && fon.length === ru.length ? fon[k] : L.fonetica || "",
+    es: one && es.length === ru.length ? es[k] : L.es || ""
+  };
+  state.dic = { deck: cp.deck, f, entries: [d], phrase: f.texto, comp: true, ruWhy: true };
+  openSheet("Diccionario", dicHtml(), "La palabra que tocaste, en su forma de diccionario.");
+}
+
+function compQHtml() {
+  const { lec, q } = state.cp;
+  const tot = lec.preguntas.length;
+  const p = lec.preguntas[q.i];
+  const opts = q.opts[q.i];
+  const answered = q.choice !== null;
+  const done = q.i + (answered ? 1 : 0);
+  const buttons = opts.map((o, k) => {
+    let cls = "option";
+    if (answered) {
+      if (o === p.ok) cls += " correct";
+      else if (k === q.choice) cls += " wrong";
+    }
+    return `<button class="${cls}" type="button" data-cpq="${k}"${answered ? " disabled" : ""}><span class="key">${k + 1}</span><span class="opt-text"><span>${esc(o)}</span></span></button>`;
+  }).join("");
+  const wrong = answered && opts[q.choice] !== p.ok;
+  const last = q.i >= tot - 1;
+  // «¡Lo demás lo entendiste bien!» solo si es la última y las anteriores fueron bien.
+  const resto = last && q.bad === 1 ? " ¡Lo demás lo entendiste bien!" : "";
+  const err = wrong ? `<section class="fr-error" role="status"><b>Casi.</b><p>${ruRuns(p.explicacion || "")}${resto}</p></section>` : "";
+  const menu = wrong
+    ? `<button class="btn btn-primary btn-wide" type="button" data-cp="next">${last ? "Ver mi resultado" : "Continuar"}</button>`
+    : `<button class="menu-item menu-quiet lec-again" type="button" data-cp="leer">${CP_BOOK}Volver a leer la historia</button>`;
+  return `${compHeadHtml(`<span lang="ru">${esc(lec.titulo)}</span> · preguntas`)}
+  <div class="st-prog">
+    <div class="progress" aria-hidden="true"><div class="progress-fill" style="width:${Math.round((done / tot) * 100)}%"></div></div>
+    <span class="st-count" role="status"><span class="st-pos">${nN(q.i + 1)} de ${nN(tot)}</span><span class="st-ok"><i></i>${nN(q.ok)} bien</span><span class="st-bad"><i></i>${nN(q.bad)} casi</span></span>
+  </div>
+  <article class="card card-frame study-card sh3d pal-pe lec-q" aria-live="polite">
+    <div class="card-meta"><span class="card-badge q">¿Qué entendiste?</span><span class="lec-q-ref" lang="ru">${esc(lec.titulo)}</span></div>
+    <div class="card-front"><div class="big-es">${esc(p.q)}</div></div>
+  </article>
+  <p class="st-ask">Elige la respuesta.</p>
+  <div class="options">${buttons}</div>
+  ${err}
+  <div class="menu">
+    ${menu}
+  </div>`;
+}
+
+function compGuardar() {
+  const cp = state.cp;
+  if (!cp) return;
+  const q = cp.q;
+  const next = q.i + (q.choice !== null ? 1 : 0);
+  if (next >= cp.lec.preguntas.length || next < 1) return store.parcialDel("comp", cp.lec.id);
+  store.parcialSet("comp", cp.lec.id, { i: next, ok: q.ok, bad: q.bad, w: [...cp.touched] });
+}
+
+function compChoose(k) {
+  const cp = state.cp;
+  const q = cp.q;
+  if (q.choice !== null) return;
+  const p = cp.lec.preguntas[q.i];
+  const ok = q.opts[q.i][k] === p.ok;
+  q.choice = k;
+  if (ok) q.ok++; else q.bad++;
+  playSound(ok);
+  compGuardar();
+  renderComp();
+  if (ok) q.timer = setTimeout(() => { if (state.cp === cp && cp.q === q && cp.phase === "q") compNext(); }, AUTO_MS);
+  else { const b = $('#view-comp [data-cp="next"]'); if (b) b.focus({ preventScroll: true }); }
+}
+
+function compNext() {
+  const cp = state.cp;
+  const q = cp.q;
+  clearTimeout(q.timer);
+  if (q.choice === null) return;
+  q.i++;
+  q.choice = null;
+  if (q.i >= cp.lec.preguntas.length) return compFinish();
+  renderComp();
+  window.scrollTo(0, 0);
+}
+
+function compToQuestions() {
+  const cp = state.cp;
+  compStop();
+  closeSheet();
+  if (cp.q.choice !== null) return compNext();
+  cp.phase = "q";
+  renderComp();
+  window.scrollTo(0, 0);
+}
+
+function compToReading(slow = false) {
+  const cp = state.cp;
+  clearTimeout(cp.q.timer);
+  if (cp.q.choice !== null) { cp.q.i++; cp.q.choice = null; }
+  cp.phase = "leer";
+  if (cp.q.i >= cp.lec.preguntas.length) cp.q = compNewQ(cp.lec);
+  show("comp");
+  renderComp();
+  if (slow) compPlay(0.55);
+}
+
+function compClose() {
+  const cp = state.cp;
+  if (!cp) return backTo("temas");
+  clearTimeout(cp.q.timer);
+  compStop();
+  if (cp.q.choice !== null) compGuardar();
+  closeSheet();
+  state.cp = null;
+  backTo(cp.returnTo);
+}
+
+function compFinish() {
+  const cp = state.cp;
+  const tot = cp.lec.preguntas.length;
+  store.parcialDel("comp", cp.lec.id);
+  store.setComp(cp.lec.id, cp.q.ok, tot);
+  cp.result = { ok: cp.q.ok, tot };
+  renderCompFin();
+  show("cfin");
+}
+
+// Resultado: la pantalla de «¡Lo lograste!» con los números de la lectura y el título según el puntaje.
+function renderCompFin() {
+  const cp = state.cp;
+  const { ok, tot } = cp.result;
+  const name = (store.settings.name || "").trim().replace(/!+$/, "");
+  const t = ok >= tot ? "¡Lo lograste" : ok === tot - 1 && tot > 1 ? "¡Casi perfecto" : ok > 0 ? "¡Vas avanzando" : "¡Buen intento";
+  const nl = cp.lines.length, nw = cp.touched.size;
+  const mine = state.deckById.get(MINE);
+  const nNew = cp.added.size;
+  const optMine = mine && mine.cards.length
+    ? `<button class="fin-opt fin-mine" type="button" data-cf="mine"><span class="fin-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span><span class="fin-txt"><span class="fin-kind">Repaso</span><span class="fin-t">Mis palabras${nNew ? ` · ${nN(nNew)} ${plu(nNew, "nueva", "nuevas")}` : ""}</span><span class="fin-d">Las que guardaste con «+ Repasar»</span></span><svg class="fin-go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>`
+    : "";
+  const cero = ok === 0;
+  const optLect = `<button class="fin-opt fin-lect" type="button" data-cf="leer"><span class="fin-ico"><svg viewBox="0 0 24 24" fill="none"  stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 15.5c0-4.4 3.6-7.5 8-7.5s8 3.1 8 7.5z"/><path d="M7.5 12.5l4 3 4-3"/><path d="M19.5 13.5h1.2a1.8 1.8 0 0 0 0-3.6h-.7"/><path d="M6.5 15.5v2.5M10 15.5v2.5M13 15.5v2.5M16.5 15.5v2.5"/></svg></span><span class="fin-txt"><span class="fin-kind">Escucha</span>${cero
+    ? `<span class="fin-t">Léela otra vez, con calma</span><span class="fin-d">La segunda vez se entiende mucho más</span>`
+    : `<span class="fin-t">Otra vez, más lento</span><span class="fin-d"><span lang="ru">${esc(cp.lec.titulo)}</span> con la tortuga</span>`}</span><svg class="fin-go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>`;
+  const party = $("#view-fin .fin-party") ? $("#view-fin .fin-party").outerHTML : "";
+  $("#view-cfin").innerHTML = `<div class="fin-head"><h1 class="fin-title">${name ? `${t},<br>${esc(name)}!` : `${t}!`}</h1></div>
+  <section class="fin-stage" aria-label="Tu comprensión lectora en números">
+    ${party}
+    <div class="fin-hint" aria-hidden="true"><svg viewBox="0 0 26 24"><path d="M3 21c8 1 15-4 17-15"/><path d="M15 9l5-4 2 6"/></svg><span>tu comprensión en números</span></div>
+    <div class="fin-donas" role="img" aria-label="${ok} de ${tot} preguntas bien, ${nl} de ${nl} líneas, ${nw} ${plu(nw, "palabra consultada", "palabras consultadas")}">${finDona(ok, tot, "bien", "#4af2d5")}${finDona(nl, nl, "líneas", "#f2c14e")}${finDona(nw, nw, "palabras<br>tocadas", "#f5a3b5", false)}</div>
+  </section>
+  <div class="fin-ask">
+    <h2>¿Quieres repasar <span class="fin-u">las palabras que tocaste?${UNDERLINE}</span> <span class="fin-ask-ru" lang="ru">Хо́чешь повтори́ть слова́?</span></h2>
+    <p>Es opcional: tu resultado ya está guardado.</p>
+  </div>
+  <div class="fin-opts">${cero ? optLect + optMine : optMine + optLect}</div>
+  <button class="btn btn-wide fin-end" type="button" data-cf="end">Volver al tema<span class="fin-end-ru" lang="ru">· к те́ме</span></button>`;
+}
+
+function compFinEnd() {
+  const cp = state.cp;
+  state.cp = null;
+  backTo(cp ? cp.returnTo : "temas");
+}
+
+function compClick(e) {
+  const cp = state.cp;
+  if (!cp) return;
+  const w = e.target.closest(".lw");
+  if (w) return compWord(w);
+  const more = e.target.closest("[data-cp-more]");
+  if (more) return compToggleHelp(Number(more.dataset.cpMore));
+  const opt = e.target.closest("[data-cpq]");
+  if (opt) return compChoose(Number(opt.dataset.cpq));
+  const b = e.target.closest("[data-cp]");
+  if (!b) return;
+  const act = b.dataset.cp;
+  if (act === "close") return compClose();
+  if (act === "play") return compPlay(0.9);
+  if (act === "slow") return compPlay(0.55);
+  if (act === "preguntas") return compToQuestions();
+  if (act === "next") return compNext();
+  if (act === "leer") return compToReading();
+}
+
+function compFinClick(e) {
+  const b = e.target.closest("[data-cf]");
+  const cp = state.cp;
+  if (!b || !cp) return;
+  const act = b.dataset.cf;
+  if (act === "end") return compFinEnd();
+  if (act === "leer") { cp.q = compNewQ(cp.lec); cp.touched = new Set(); cp.added = new Set(); cp.open = null; cp.word = null; return compToReading(true); }
+  if (act === "mine") { const d = state.deckById.get(MINE); if (d) startDeck(d); }
 }
 
 // ---------- Cajas ----------
@@ -5287,6 +5769,16 @@ function bind() {
     state.fr = null;
     backTo(fr ? fr.returnTo : "home");
   });
+
+  // Comprensión lectora
+  $("#view-comp").addEventListener("click", compClick);
+  $("#view-comp").addEventListener("keydown", (e) => {
+    if ((e.key === "Enter" || e.key === " ") && e.target.matches(".lw")) { e.preventDefault(); compWord(e.target); return; }
+    if (e.key === "Escape" && $("#sheet").hidden && !dlgOpen()) { e.preventDefault(); compClose(); return; }
+    const cp = state.cp;
+    if (cp && cp.phase === "q" && cp.q.choice === null && ["1", "2", "3", "4"].includes(e.key) && !e.target.closest("input, textarea")) compChoose(Number(e.key) - 1);
+  });
+  $("#view-cfin").addEventListener("click", compFinClick);
 
   // Hoja inferior
   $("#sheet").addEventListener("click", (e) => {

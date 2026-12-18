@@ -335,6 +335,73 @@ if (lect) {
   });
 }
 
+// Comprensión lectora (data/comprension/comprension.json, opcional): historias por tema con
+// escenas, líneas, diccionario de cada palabra que se puede tocar y 3 preguntas de 4 opciones.
+const comp = existsSync("data/comprension/comprension.json") ? leer("data/comprension/comprension.json") : null;
+if (comp) {
+  const RU_PAL = /[а-яё\u0301]+/gi;
+  const nrm = (s) => String(s).replace(/\u0301/g, "").toLowerCase().replace(/ё/g, "е").trim();
+  const frasesDe = (t) => String(t || "").trim().split(/(?<=[.!?])\s+/).filter(Boolean).length;
+  const idsComp = new Set();
+  if (!Array.isArray(comp.lecturas)) errores.push('comprension.json: falta la lista "lecturas"');
+  (comp.lecturas || []).forEach((l, i) => {
+    const d = `comprension.json ${l.id || `lectura ${i + 1}`}`;
+    if (!l.id || idsComp.has(l.id)) errores.push(`${d}: falta "id" o está repetido`);
+    idsComp.add(l.id);
+    if (!ids.has(l.tema)) errores.push(`${d}: el tema «${l.tema}» no es un mazo`);
+    if (!l.titulo || !l.titulo_es || !l.tema_es) errores.push(`${d}: necesita "titulo", "titulo_es" y "tema_es"`);
+    else revisarRuso(l.titulo, d);
+    const pers = l.personajes && typeof l.personajes === "object" ? l.personajes : {};
+    for (const [k, p] of Object.entries(pers)) {
+      if (k === "narr") errores.push(`${d}: "narr" es la narración, no un personaje`);
+      if (!p || !p.nombre || !["izq", "der"].includes(p.lado)) errores.push(`${d} personaje ${k}: necesita "nombre" y "lado" (izq o der)`);
+      else revisarRuso(p.nombre, `${d} personaje ${k}`);
+    }
+    const dic = new Map();
+    (l.diccionario || []).forEach((x, j) => {
+      const dd = `${d} diccionario ${j + 1}`;
+      if (!x.ficha || !x.forma || !x.es) { errores.push(`${dd}: necesita "ficha", "forma" y "es"`); return; }
+      revisarRuso(x.ficha, dd);
+      revisarRuso(x.forma, dd);
+      if (!x.fonetica) avisos.push(`${dd}: «${x.ficha}» no tiene "fonetica"`);
+      if (nrm(x.ficha) !== nrm(x.forma) && !x.porque) avisos.push(`${dd}: «${x.ficha}» cambia (→ ${x.forma}) pero no tiene "porque"`);
+      if (dic.has(nrm(x.ficha))) errores.push(`${dd}: «${x.ficha}» está repetida`);
+      dic.set(nrm(x.ficha), x);
+    });
+    const usadas = new Set();
+    let nLineas = 0;
+    if (!Array.isArray(l.escenas) || !l.escenas.length) errores.push(`${d}: falta la lista "escenas"`);
+    (l.escenas || []).forEach((sc, si) => {
+      const ds = `${d} escena ${si + 1}`;
+      if (!["dia", "noche"].includes(sc.momento)) errores.push(`${ds}: "momento" debe ser "dia" o "noche"`);
+      if (!Array.isArray(sc.lineas) || !sc.lineas.length) { errores.push(`${ds}: falta la lista "lineas"`); return; }
+      sc.lineas.forEach((ln, li) => {
+        const dl = `${ds} línea ${li + 1}`;
+        nLineas++;
+        if (!ln.ru || !ln.es || !ln.fonetica) { errores.push(`${dl}: necesita "ru", "fonetica" y "es"`); return; }
+        revisarRuso(ln.ru, dl);
+        if (ln.quien !== "narr" && !pers[ln.quien]) errores.push(`${dl}: «${ln.quien}» no es "narr" ni un personaje`);
+        if (ln.quien === "narr" && li > 0) avisos.push(`${dl}: la narración va primero en su escena`);
+        for (const w of ln.ru.match(RU_PAL) || []) {
+          if (!dic.has(nrm(w))) errores.push(`${dl}: la palabra «${w}» no está en "diccionario"`);
+          else usadas.add(nrm(w));
+        }
+        const n = frasesDe(ln.ru);
+        if (n > 1 && (frasesDe(ln.fonetica) !== n || frasesDe(ln.es) !== n)) avisos.push(`${dl}: la fonética o el español no tienen las mismas ${n} frases que el ruso (el Diccionario mostrará la línea completa)`);
+      });
+    });
+    for (const [k, x] of dic) if (!usadas.has(k)) avisos.push(`${d}: «${x.ficha}» está en "diccionario" pero no en el texto`);
+    if (!Array.isArray(l.preguntas) || !l.preguntas.length) errores.push(`${d}: falta la lista "preguntas"`);
+    (l.preguntas || []).forEach((p, j) => {
+      const dp = `${d} pregunta ${j + 1}`;
+      if (!p.q || !p.explicacion) errores.push(`${dp}: necesita "q" y "explicacion"`);
+      if (!Array.isArray(p.opciones) || p.opciones.length !== 4 || new Set(p.opciones).size !== 4) errores.push(`${dp}: necesita 4 "opciones" distintas`);
+      else if (!p.opciones.includes(p.ok)) errores.push(`${dp}: "ok" debe ser una de las "opciones"`);
+    });
+    if (nLineas === 0) errores.push(`${d}: no tiene líneas`);
+  });
+}
+
 const dudas = leer("data/gramatica/dudas.json");
 if (dudas) {
   for (const [id, d] of Object.entries(dudas)) {
