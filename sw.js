@@ -6,7 +6,7 @@
 // Cada una usa su propia caché y la app real no toca nada bajo /beta/.
 const IS_BETA = /\/beta\/sw\.js$/.test(location.pathname);
 const CACHE_FAMILY = IS_BETA ? "russo-beta-v" : "russo-v";
-const CACHE = CACHE_FAMILY + "56"; // 4.2.3
+const CACHE = CACHE_FAMILY + "57"; // 4.2.4
 const BETA_PATH = new URL("beta", self.registration.scope).pathname; // p. ej. /Russo-Study/beta
 const SHELL = [
   "./",
@@ -47,6 +47,7 @@ const SHELL = [
   "data/mazos.json",
   "data/gramatica/dudas.json",
   "data/lectura/lectura.json",
+  "data/comprension/comprension.json", // Comprensión lectora
   "audio/ru/index.json"
 ];
 

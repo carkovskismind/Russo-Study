@@ -1,0 +1,76 @@
+{
+ "nota": "Comprensión lectora: una historia corta por tema, con audio, ayuda por línea, palabras que se tocan (hoja Diccionario) y 3 preguntas. Cada lectura: id, tema (id del mazo), n, tema_es (nombre corto para la insignia), titulo y titulo_es, personajes (quien → nombre en ruso, lado izq|der, tinta pk|bl), escenas (momento dia|noche; la narración va primero), lineas (quien narr|<personaje>, ru, fonetica, es), diccionario (una entrada por palabra de las líneas: ficha como sale en el texto, forma de diccionario, es, fonetica de la ficha y porque si cambió) y preguntas (q, opciones 4, ok = la correcta, explicacion; el ruso de la explicación se muestra con su letra).",
+ "lecturas": [
+  {
+   "id": "saludos-1",
+   "tema": "saludos",
+   "n": 1,
+   "tema_es": "Saludos",
+   "titulo": "Но́вый друг",
+   "titulo_es": "Un amigo nuevo",
+   "personajes": {
+    "masha": {"nombre": "Ма́ша", "lado": "izq", "tinta": "pk"},
+    "ivan": {"nombre": "Ива́н", "lado": "der", "tinta": "bl"}
+   },
+   "escenas": [
+    {
+     "n": 1,
+     "momento": "dia",
+     "lineas": [
+      {"quien": "narr", "ru": "Э́то Ма́ша. Ма́ша в шко́ле. Тут но́вый ма́льчик.", "fonetica": "E-ta MA-sha. MA-sha f-SHKO-lie. tut NO-vyi MAL'-chik.", "es": "Esta es Masha. Masha está en la escuela. Ahí hay un niño nuevo."},
+      {"quien": "masha", "ru": "До́брое у́тро! Меня́ зову́т Ма́ша. А как тебя́ зову́т?", "fonetica": "DOB-ra-ie U-tra! mie-NIA za-VUT MA-sha. a kak tie-BIA za-VUT?", "es": "¡Buenos días! Me llamo Masha. ¿Y tú cómo te llamas?"},
+      {"quien": "ivan", "ru": "Приве́т! Меня́ зову́т Ива́н.", "fonetica": "pri-VIET! mie-NIA za-VUT i-VAN.", "es": "¡Hola! Me llamo Iván."},
+      {"quien": "masha", "ru": "О́чень прия́тно, Ива́н! Как дела́?", "fonetica": "O-chin' pri-IAT-na, i-VAN! kak die-LA?", "es": "¡Mucho gusto, Iván! ¿Cómo estás?"},
+      {"quien": "ivan", "ru": "Спаси́бо, у меня́ всё хорошо́!", "fonetica": "spa-SI-ba, u mie-NIA fsio ja-ra-SHO!", "es": "Gracias, ¡todo bien!"}
+     ]
+    },
+    {
+     "n": 2,
+     "momento": "noche",
+     "lineas": [
+      {"quien": "narr", "ru": "Ве́чер. Ма́ша идёт домо́й.", "fonetica": "VIE-chir. MA-sha i-DIOT da-MOI.", "es": "Es de noche. Masha se va a casa."},
+      {"quien": "masha", "ru": "Пока́, Ива́н! До за́втра!", "fonetica": "pa-KA, i-VAN! da ZAF-tra!", "es": "¡Adiós, Iván! ¡Hasta mañana!"},
+      {"quien": "ivan", "ru": "Уви́димся!", "fonetica": "u-VI-dim-sia!", "es": "¡Nos vemos!"}
+     ]
+    }
+   ],
+   "diccionario": [
+    {"ficha": "Э́то", "forma": "э́то", "es": "esto, este / esta es", "fonetica": "E-ta", "porque": ""},
+    {"ficha": "Ма́ша", "forma": "Ма́ша", "es": "Masha (nombre)", "fonetica": "MA-sha", "porque": ""},
+    {"ficha": "в", "forma": "в", "es": "en", "fonetica": "v", "porque": ""},
+    {"ficha": "шко́ле", "forma": "шко́ла", "es": "escuela", "fonetica": "SHKO-lie", "porque": "Con в («en») cambia la terminación: шко́ла → в шко́ле."},
+    {"ficha": "Тут", "forma": "тут", "es": "aquí", "fonetica": "tut", "porque": ""},
+    {"ficha": "но́вый", "forma": "но́вый", "es": "nuevo", "fonetica": "NO-vyi", "porque": ""},
+    {"ficha": "ма́льчик", "forma": "ма́льчик", "es": "niño", "fonetica": "MAL'-chik", "porque": ""},
+    {"ficha": "До́брое", "forma": "до́брый", "es": "bueno, amable", "fonetica": "DOB-ra-ie", "porque": "Con у́тро (palabra neutra) termina en -ое: до́брый → до́брое."},
+    {"ficha": "у́тро", "forma": "у́тро", "es": "mañana (la parte del día)", "fonetica": "U-tra", "porque": ""},
+    {"ficha": "Меня́", "forma": "я", "es": "yo (a mí)", "fonetica": "mie-NIA", "porque": "Con зову́т y después de у se usa la forma меня́: я → меня́."},
+    {"ficha": "зову́т", "forma": "звать", "es": "llamar(se)", "fonetica": "za-VUT", "porque": "Presente con ellos/«se»: звать → зову́т. Меня́ зову́т = «me llaman», o sea, me llamo."},
+    {"ficha": "А", "forma": "а", "es": "y (para preguntar de vuelta)", "fonetica": "a", "porque": ""},
+    {"ficha": "как", "forma": "как", "es": "cómo", "fonetica": "kak", "porque": ""},
+    {"ficha": "тебя́", "forma": "ты", "es": "tú (a ti)", "fonetica": "tie-BIA", "porque": "Cambia como ты → тебя́. Тебя́ зову́т = «te llaman»."},
+    {"ficha": "Приве́т", "forma": "приве́т", "es": "¡hola!", "fonetica": "pri-VIET", "porque": ""},
+    {"ficha": "Ива́н", "forma": "Ива́н", "es": "Iván (nombre)", "fonetica": "i-VAN", "porque": ""},
+    {"ficha": "О́чень", "forma": "о́чень", "es": "muy, mucho", "fonetica": "O-chin'", "porque": ""},
+    {"ficha": "прия́тно", "forma": "прия́тно", "es": "agradable (о́чень прия́тно = mucho gusto)", "fonetica": "pri-IAT-na", "porque": ""},
+    {"ficha": "дела́", "forma": "де́ло", "es": "asunto, cosa (как дела́ = ¿cómo estás?)", "fonetica": "die-LA", "porque": "Plural de де́ло: де́ло → дела́. Se usa en la frase hecha как дела́?"},
+    {"ficha": "Спаси́бо", "forma": "спаси́бо", "es": "gracias", "fonetica": "spa-SI-ba", "porque": ""},
+    {"ficha": "у", "forma": "у", "es": "junto a (у меня́ = yo tengo, conmigo)", "fonetica": "u", "porque": ""},
+    {"ficha": "всё", "forma": "всё", "es": "todo", "fonetica": "fsio", "porque": ""},
+    {"ficha": "хорошо́", "forma": "хорошо́", "es": "bien", "fonetica": "ja-ra-SHO", "porque": ""},
+    {"ficha": "Ве́чер", "forma": "ве́чер", "es": "tarde-noche (cuando oscurece)", "fonetica": "VIE-chir", "porque": ""},
+    {"ficha": "идёт", "forma": "идти́", "es": "ir (a pie)", "fonetica": "i-DIOT", "porque": "Presente con él/ella: идти́ → идёт («va»)."},
+    {"ficha": "домо́й", "forma": "домо́й", "es": "a casa (hacia casa)", "fonetica": "da-MOI", "porque": ""},
+    {"ficha": "Пока́", "forma": "пока́", "es": "adiós, bye", "fonetica": "pa-KA", "porque": ""},
+    {"ficha": "До", "forma": "до", "es": "hasta", "fonetica": "da", "porque": ""},
+    {"ficha": "за́втра", "forma": "за́втра", "es": "mañana (el día siguiente)", "fonetica": "ZAF-tra", "porque": ""},
+    {"ficha": "Уви́димся", "forma": "уви́деться", "es": "verse (otra vez)", "fonetica": "u-VI-dim-sia", "porque": "Futuro con мы: уви́деться → уви́димся («nos veremos»)."}
+   ],
+   "preguntas": [
+    {"q": "¿Dónde está Masha?", "opciones": ["En la escuela", "En casa", "En el parque", "En la tienda"], "ok": "En la escuela", "explicacion": "La historia dice Ма́ша в шко́ле (MA-sha f-SHKO-lie): «Masha está en la escuela»."},
+    {"q": "¿Cómo está Iván?", "opciones": ["Todo bien", "Cansado", "Triste", "No lo dice"], "ok": "Todo bien", "explicacion": "Iván contesta у меня́ всё хорошо́ (u mie-NIA fsio ja-ra-SHO): «todo bien»."},
+    {"q": "¿Cuándo se vuelven a ver?", "opciones": ["Mañana", "Hoy en la noche", "El lunes", "No se van a ver"], "ok": "Mañana", "explicacion": "Masha dice до за́втра (da ZAF-tra): «hasta mañana»."}
+   ]
+  }
+ ]
+}

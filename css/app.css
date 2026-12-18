@@ -2195,3 +2195,109 @@ body:not(.no-rep) .view#view-study.st-quiz { padding-bottom: calc(14px + env(saf
 .av-sheet-txt { margin: 0; font-size: 15px; font-weight: 600; line-height: 1.45; }
 .av-sheet-txt + .av-notif { margin-top: 12px; }
 .av-sheet-acts { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; }
+
+/* === Comprensión lectora (maqueta aprobada 14 dic): tarjeta, palabras, ayuda ⌄, pregunta, entrada A y resultado === */
+.lec-v .practice-head { align-items: flex-start; }
+.lec-card { position: relative; display: flex; flex-direction: column; gap: 12px; margin: 6px 6px 0 0; padding: 16px; border-radius: 28px; color: #151515; }
+.lec-card.card-frame { border-color: #0b0b0c; }
+:root[data-theme="light"] .lec-card.card-frame { border-color: #151515; }
+.lec-card .card-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.lec-count { font-size: 12px; font-weight: 700; color: #3a3a3a; }
+.lec-ttl { font-family: var(--f-ru); font-size: 30px; font-weight: 700; line-height: 1.05; margin: 2px 0 0; }
+.lec-ttl-es { display: block; margin-top: 2px; font-size: 14px; font-weight: 700; color: #3a3a3a; }
+.lec-line { display: flex; flex-direction: column; gap: 3px; margin: 0 -8px; padding: 6px 8px; border-radius: 14px; border: 1.5px solid transparent; }
+.lec-ru { font-size: 21px; font-weight: 700; line-height: 1.45; }
+.lw { position: relative; cursor: pointer; border-radius: 4px; text-decoration: underline dotted rgba(21, 21, 21, .4); text-decoration-thickness: 1.5px; text-underline-offset: 5px; -webkit-tap-highlight-color: transparent; }
+.lw::after { content: ""; position: absolute; left: -3px; right: -3px; top: 50%; height: 44px; transform: translateY(-50%); }
+.lw.on { text-decoration: none; background: linear-gradient(transparent 14%, #4af2d5 14%, #4af2d5 94%, transparent 94%); box-shadow: 0 0 0 2px #4af2d5; }
+.lw:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.lec-fon { font-size: 12px; font-weight: 700; color: #6b675f; letter-spacing: .02em; }
+.lec-es { font-size: 13.5px; font-weight: 600; color: #3a3a3a; line-height: 1.35; }
+.lec-foot { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
+.lec-foot .btn { min-height: 52px; }
+/* Pregunta */
+.lec-q .card-front { margin: 8px 0 6px; }
+.lec-q-ref { font-family: var(--f-ru); font-size: 14px; font-weight: 700; color: #bd3c0b; }
+.lec-again { display: inline-flex; align-items: center; gap: 6px; }
+.lec-again svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.fr-error [lang="ru"] { font-weight: 700; }
+.dic-why [lang="ru"] { font-weight: 400; }
+/* Entrada A: botón «Comprensión lectora» al final del tema */
+.tb-lect .tb-btn-t b { align-self: flex-start; padding: 0 3px; margin-left: -3px; background: linear-gradient(transparent 55%, #f9d3ef 55%); }
+.tb-lect .tb-ru-s { font-family: var(--f-ru); font-weight: 700; font-size: 13px; color: #501043; }
+.tb-lect .tb-ic { flex: none; width: 40px; height: 40px; border-radius: 12px; background: #f9d3ef; border: 1.5px solid #151515; display: grid; place-items: center; }
+.tb-lect .tb-ic svg { width: 22px; height: 22px; stroke: #501043; }
+.tm-lect-note { margin: 8px 2px 0; font-size: 12px; font-weight: 600; color: #3a3a3a; }
+/* Resultado */
+.fin-lect { background: #f9d3ef; --fin-ink: #501043; }
+.fin-mine { background: #aa94fc; --fin-ink: #4936e0; }
+
+/* Narración: «Narración» solo para el lector de pantalla */
+.lec-narr-tag { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* === Lectura · base limpia (ruso regular, sin subrayados; ayuda ⌄ por línea) === */
+.lec-calm .lec-card { gap: 14px; }
+.lec-calm .lw { text-decoration: none; }
+.lec-th { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.lec-th .lec-ttl-es { margin-top: 4px; }
+.lec-th .pair { --ink: #151515; margin-top: 2px; }
+.lec-calm .lec-line { margin: 0; padding: 0; border: 0; gap: 4px; }
+.lec-row { display: flex; align-items: flex-start; }
+.lec-calm .lec-ru { flex: 1; min-width: 0; font-size: 18px; font-weight: 400; line-height: 1.6; }
+.lec-calm .lec-narr { padding-left: 17px; border-left: 3px solid #bd3c0b; border-radius: 0; }
+.lec-calm .lec-narr .lec-ru { font-weight: 400; }
+.lec-tip { margin: 0; font-size: 12px; font-weight: 600; line-height: 1.4; color: var(--muted); }
+.lec-tip-ic { display: inline-grid; place-items: center; width: 18px; height: 18px; vertical-align: -4px; }
+.lec-tip-ic svg, .lec-more svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+/* Ayuda por línea: un botón ⌄ al final de cada línea; solo una línea abierta a la vez */
+.lec-more { flex: none; position: relative; width: 28px; height: 28px; margin: 0 -6px 0 6px; padding: 0; border-radius: 50%; border: 1.5px solid transparent; background: transparent; color: #6b675f; display: grid; place-items: center; }
+.lec-more svg { width: 18px; height: 18px; }
+.lec-more::after { content: ""; position: absolute; inset: -8px; }
+.lec-line.open .lec-more { background: #4af2d5; border-color: #151515; color: #151515; }
+.lec-line.open .lec-more svg { transform: rotate(180deg); }
+.lec-help { display: flex; flex-direction: column; gap: 3px; margin-top: 2px; padding: 8px 12px; border-radius: 14px; background: rgba(255, 255, 255, .7); }
+.lec-help .lec-es { font-size: 14px; }
+
+/* === Lectura · diseño C «Cómic en viñetas» (elegido por Carol, 14 dic) === */
+.dz .lec-narr { padding-left: 0; border-left: 0; }
+.dz .lec-help { margin-left: 0; }
+.dz-title { gap: 10px; }
+.dz-cap-ic svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.dz-story { display: flex; flex-direction: column; gap: 10px; margin-top: 4px; }
+
+/* Cada escena es una viñeta (día caqui, noche azul); narración en el recuadro amarillo; diálogo en globos blancos con colita */
+.dz-c .dz-story { gap: 18px; }
+.dz-panel { position: relative; display: flex; flex-direction: column; gap: 14px; margin-right: 6px; padding: 0 14px 18px; border-radius: 22px; color: #151515; box-shadow: var(--tq-sh, 0 0 0 1.5px #f3efe6, 4px 5px 0 1.5px #0b0b0c, 4px 5px 0 3px #f3efe6); overflow: hidden; }
+.dz-c { --tq-sh: 0 0 0 1.5px #f3efe6, 4px 5px 0 1.5px #0b0b0c, 4px 5px 0 3px #f3efe6; }
+:root[data-theme="light"] .dz-c { --tq-sh: 3px 3px 0 #151515; }
+.dz-c .dz-panel.card-frame { border-color: #0b0b0c; }
+:root[data-theme="light"] .dz-c .dz-panel.card-frame { border-color: #151515; border-width: 1.5px; }
+.dz-c .dz-cap { margin: 0 -14px !important; padding: 10px 14px 10px 14px !important; gap: 6px !important; background: #f2c14e; border-bottom: 2px solid #151515 !important; }
+.dz-cap .lec-row { gap: 0; }
+.dz-cap-ic { display: inline-flex; color: #151515; }
+.dz-cap-ic svg { width: 18px; height: 18px; }
+.dz-c .dz-cap .lec-ru { font-size: 19px; line-height: 1.45; }
+.dz-cap .lec-more { color: #151515; }
+.dz-bal-w { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; max-width: 86%; }
+.dz-bal-w.dz-i { align-self: flex-end; align-items: flex-end; }
+.dz-bal-n { padding: 0 8px; font-family: var(--f-ru); font-size: 13px; font-weight: 700; }
+.dz-bal-w.dz-m .dz-bal-n { color: var(--ink-pk); }
+.dz-bal-w.dz-i .dz-bal-n { color: var(--ink-bl); }
+.dz-c .dz-bal { position: relative; padding: 9px 12px 10px 14px !important; background: #fff; border: 1.5px solid #151515 !important; border-radius: 22px !important; gap: 6px !important; }
+.dz-bal::before, .dz-bal::after { content: ""; position: absolute; }
+.dz-bal::before { bottom: -12px; width: 16px; height: 13.5px; background: #151515; }
+.dz-bal::after { bottom: -9.4px; width: 11.2px; height: 11px; background: #fff; }
+.dz-m .dz-bal::before { left: 20px; clip-path: polygon(0 0, 100% 0, 0 100%); }
+.dz-m .dz-bal::after { left: 21.5px; clip-path: polygon(0 0, 100% 0, 0 100%); }
+.dz-i .dz-bal::before { right: 20px; clip-path: polygon(0 0, 100% 0, 100% 100%); }
+.dz-i .dz-bal::after { right: 21.5px; clip-path: polygon(0 0, 100% 0, 100% 100%); }
+.dz-bal .lec-ru { font-size: 17px; line-height: 1.45; }
+.dz-bal .lec-more { width: 28px; height: 28px; color: #151515; }
+.dz-bal .lec-help { padding: 7px 10px; background: #f4f1ea; }
+.dz-c .lec-foot { margin-top: 10px; }
+/* Audio sonando: la línea que suena se marca solo con la pastilla turquesa «suena» junto al nombre (sin sombra en el globo, cambio aprobado después de la maqueta) */
+.dz-bal-h { display: inline-flex; align-items: center; gap: 2px; }
+.dz-bal-w.dz-i .dz-bal-h { flex-direction: row-reverse; }
+.dz-now { display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px 2px 7px; border-radius: 999px; background: #4af2d5; color: #0b0b0c; border: 1.5px solid #151515; font-size: 12px; font-weight: 800; line-height: 16px; transform: rotate(-2deg); }
+.dz-now svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
+.tm-lect { margin-top: 12px; }
