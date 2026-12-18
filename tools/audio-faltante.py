@@ -37,6 +37,14 @@ def walk(o,k=None):
             else: walk(v,k)
     elif isinstance(o,str) and k in S1: add(o)
 for f in glob.glob('data/**/*.json',recursive=True): walk(json.load(open(f,encoding='utf8')))
+# Comprensión lectora: la hoja Diccionario lee solo la frase de la línea donde está la palabra,
+# partida igual que compSentences() en js/app.js: split(/(?<=[.!?])\s+/).
+for f in glob.glob('data/comprension/*.json'):
+    for lec in json.load(open(f,encoding='utf8')).get('lecturas',[]):
+        for sc in lec.get('escenas',[]):
+            for l in sc.get('lineas',[]):
+                for fr in re.split(r'(?<=[.!?])\s+',str(l.get('ru','')).strip()):
+                    if fr: add(fr)
 miss=sorted(t for t in want if t not in idx)
 print('querida',len(want),'faltan',len(miss))
 if '--solo-contar' in sys.argv: sys.exit()
