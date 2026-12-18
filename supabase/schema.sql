@@ -85,3 +85,44 @@ begin
       for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
   end if;
 end $$;
+
+-- 4.2.4 · Recordatorio diario del APK (solo beta). Cada aparato que activa el
+-- recordatorio guarda aquí una clave al azar. A la hora del aviso, el APK pregunta
+-- con esa clave si la cuenta ya practicó ese día (en cualquier aparato) y solo
+-- avisa si no. La función responde únicamente sí o no; no deja ver el progreso.
+create table if not exists public.avisos_beta (
+  clave uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  creado timestamptz not null default now()
+);
+
+alter table public.avisos_beta enable row level security;
+
+drop policy if exists "ver mis avisos beta" on public.avisos_beta;
+create policy "ver mis avisos beta" on public.avisos_beta
+  for select to authenticated using (auth.uid() = user_id);
+drop policy if exists "crear mis avisos beta" on public.avisos_beta;
+create policy "crear mis avisos beta" on public.avisos_beta
+  for insert to authenticated with check (auth.uid() = user_id);
+drop policy if exists "borrar mis avisos beta" on public.avisos_beta;
+create policy "borrar mis avisos beta" on public.avisos_beta
+  for delete to authenticated using (auth.uid() = user_id);
+
+-- p_dia es la fecha local del aparato, como la guarda la app: 'AAAA-MM-DD'.
+create or replace function public.practico_hoy_beta(p_clave uuid, p_dia text)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select coalesce((
+    select coalesce((pb.data -> 'days' ->> p_dia)::int, 0) > 0
+    from public.avisos_beta a
+    join public.progress_beta pb on pb.user_id = a.user_id
+    where a.clave = p_clave
+  ), false);
+$$;
+
+revoke all on function public.practico_hoy_beta(uuid, text) from public;
+grant execute on function public.practico_hoy_beta(uuid, text) to anon, authenticated;

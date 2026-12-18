@@ -885,6 +885,7 @@ function renderHome() {
   // 4.0.1: tope de 30 palabras al día (lo atrasado sale los días siguientes).
   const plan = dailyPlan();
   const forToday = plan.p + plan.n + plan.r;
+  avisoPalabras(today, forToday);
 
   const name = (store.settings.name || "").trim().replace(/!+$/, "");
   $("#greet-name").textContent = name ? `${name}!` : "¡Hola!";
@@ -5268,6 +5269,142 @@ function finishElige(s) {
   show("gram");
 }
 
+
+// ---------- 4.2.4 · Avisos: recordatorio diario (solo dentro del APK de Android) ----------
+// El aviso lo programa el propio aparato (plugin nativo «Recordatorio» del APK). A la hora
+// elegida, el APK pregunta a Supabase con la clave de este aparato (tabla avisos_beta) si la
+// cuenta ya practicó ese día en cualquier aparato, y solo avisa si no.
+const AVISO_CLAVE_KEY = "russo-beta-aviso-clave";
+const AVISO_HORA_KEY = "russo-beta-aviso-hora";
+let avisoPlug;
+function avisoPlugin() {
+  if (avisoPlug !== undefined) return avisoPlug;
+  const C = window.Capacitor;
+  avisoPlug = null;
+  try {
+    if (IS_BETA && C && C.isNativePlatform && C.isNativePlatform() && C.isPluginAvailable && C.isPluginAvailable("Recordatorio")) {
+      avisoPlug = C.registerPlugin ? C.registerPlugin("Recordatorio") : (C.Plugins && C.Plugins.Recordatorio) || null;
+    }
+  } catch { avisoPlug = null; }
+  return avisoPlug;
+}
+function avisoHora() {
+  let v = null;
+  try { v = localStorage.getItem(AVISO_HORA_KEY); } catch { /* sin almacenamiento */ }
+  return /^\d{2}:\d{2}$/.test(v || "") ? v : "19:00";
+}
+function pintaAvisoHora(v) {
+  const [h, m] = v.split(":").map(Number);
+  $(".av-hora-v").textContent = `${h % 12 || 12}:${String(m).padStart(2, "0")}`;
+  $(".av-hora-ap").textContent = h < 12 ? "a. m." : "p. m.";
+}
+function pintaAvisos(st) {
+  const bloq = st.permiso === "bloqueado";
+  const sw = $("#opt-aviso");
+  sw.checked = !!st.activo && !bloq;
+  sw.disabled = bloq;
+  $("#av-bloq").hidden = !bloq;
+  $(".av-sw-row").classList.toggle("av-off", bloq);
+  const off = !sw.checked || sw.disabled;
+  $("#opt-aviso-hora").disabled = off;
+  $(".av-hora-row").classList.toggle("av-off", off);
+}
+async function renderAvisos() {
+  const plug = avisoPlugin();
+  $("#avisos-sec").hidden = !plug;
+  if (!plug) return;
+  const hora = avisoHora();
+  $("#opt-aviso-hora").value = hora;
+  pintaAvisoHora(hora);
+  try { pintaAvisos(await plug.estado()); } catch { /* sin plugin */ }
+}
+// Clave de este aparato para preguntar «¿ya practicó hoy?». Sin cuenta, una clave suelta:
+// la consulta responde «no» y el aviso sale todos los días.
+async function avisoClave() {
+  const uid = store.user ? store.user.id : "";
+  try {
+    const g = JSON.parse(localStorage.getItem(AVISO_CLAVE_KEY) || "null");
+    if (g && g.clave && g.uid === uid) return g.clave;
+  } catch { /* sin almacenamiento */ }
+  let clave;
+  if (uid && store.sb) {
+    const { data, error } = await store.sb.from("avisos_beta").insert({ user_id: uid }).select("clave").single();
+    if (error) throw error;
+    clave = data.clave;
+  } else {
+    clave = crypto.randomUUID ? crypto.randomUUID() : "00000000-0000-4000-8000-000000000000";
+  }
+  try { localStorage.setItem(AVISO_CLAVE_KEY, JSON.stringify({ uid, clave })); } catch { /* sin almacenamiento */ }
+  return clave;
+}
+async function activarAviso() {
+  const plug = avisoPlugin();
+  if (!plug) return;
+  const [hora, minuto] = avisoHora().split(":").map(Number);
+  try {
+    const clave = await avisoClave();
+    const cfg = window.RUSSO_CONFIG || {};
+    await plug.activar({ hora, minuto, clave, url: cfg.supabaseUrl, llave: cfg.supabaseAnonKey });
+  } catch (e) {
+    console.warn("No se pudo activar el recordatorio", e);
+    toast("No se pudo activar el recordatorio. Revisa tu conexión e inténtalo de nuevo.");
+  }
+  await renderAvisos();
+}
+function pedirAviso() {
+  $("#opt-aviso").checked = false;
+  openSheet("¿Te aviso para estudiar?", `<p class="av-sheet-txt">Una vez al día, a la hora que elijas, y solo si ese día todavía no practicaste. Al continuar, tu celular te va a pedir permiso para mostrar avisos.</p>
+    <div class="av-notif" aria-hidden="true">
+      <img class="av-ic" src="icons/icon-192.png" alt="">
+      <div class="av-top"><span class="av-t">Ruso de bolsillo</span><span class="av-when">· ahora</span></div>
+      <div class="av-x">Tu práctica de hoy te espera: <span class="num">15</span> palabras 🙂</div>
+    </div>
+    <div class="av-sheet-acts">
+      <button class="btn btn-primary btn-wide" type="button" id="av-seguir">Continuar</button>
+      <button class="btn btn-line btn-wide" type="button" data-sheet-close>Ahora no</button>
+    </div>`);
+  $("#av-seguir").addEventListener("click", async () => {
+    closeSheet();
+    const plug = avisoPlugin();
+    if (!plug) return;
+    let r = null;
+    try { r = await plug.pedirPermiso(); } catch { /* sin plugin */ }
+    if (r && r.permiso === "si") await activarAviso();
+    else await renderAvisos();
+  });
+}
+// El texto del aviso dice cuántas palabras tienes para hoy (lo último que calculó la portada).
+function avisoPalabras(dia, n) {
+  const plug = avisoPlugin();
+  if (plug) plug.palabrasHoy({ dia, palabras: n }).catch(() => {});
+}
+function bindAvisos() {
+  if (!avisoPlugin()) return;
+  $("#opt-aviso").addEventListener("change", async (e) => {
+    const plug = avisoPlugin();
+    if (!e.target.checked) {
+      try { await plug.desactivar(); } catch { /* sin plugin */ }
+      return renderAvisos();
+    }
+    let st = null;
+    try { st = await plug.estado(); } catch { /* sin plugin */ }
+    if (st && st.permiso === "si") return activarAviso();
+    if (st && st.permiso === "bloqueado") return renderAvisos();
+    pedirAviso();
+  });
+  $("#opt-aviso-hora").addEventListener("change", (e) => {
+    const v = e.target.value;
+    if (!/^\d{2}:\d{2}$/.test(v)) return;
+    try { localStorage.setItem(AVISO_HORA_KEY, v); } catch { /* sin almacenamiento */ }
+    pintaAvisoHora(v);
+    if ($("#opt-aviso").checked) activarAviso();
+  });
+  // Al volver de los ajustes del celular, el permiso pudo cambiar.
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && state.view === "settings") renderAvisos();
+  });
+}
+
 // ---------- Ajustes y cuenta ----------
 function renderSync() {
   // La portada 3.1 no muestra el chip de sincronización; el estado vive en Ajustes.
@@ -5331,6 +5468,7 @@ function renderSettings() {
   $(`#theme-${s.theme === "light" ? "light" : "dark"}`).checked = true;
   $("#reset-confirm").hidden = true;
   $("#reset-ask").hidden = false;
+  renderAvisos();
   $("#app-version").textContent = `Ruso de bolsillo ${APP_VERSION}${IS_BETA ? " · beta (progreso de prueba)" : ""}`;
   $("#deck-toggles").innerHTML = state.decks
     .map((d) => `<label class="deck-toggle" for="en-${esc(d.id)}"><span>${esc(d.title)}</span>
@@ -5820,6 +5958,7 @@ function bind() {
   });
 
   // Ajustes
+  bindAvisos();
   for (const r of $$('input[name="dir"]')) {
     r.addEventListener("change", () => { if (r.checked) store.setSetting("dir", r.value); });
   }
