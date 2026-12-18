@@ -14,8 +14,8 @@ Responde siempre en español, claro y breve.
 
 ## Commits y descripción de PR (acordado con Carol, nov 2026)
 
-- **Para quién se escribe el PR:** para quien usa la app, no para Carol. Sin mencionar a Carol (ni «aceptado por Carol»), sin detalles internos (Notion, nombres de archivos, secretos, pasos de construcción) y sin jerga técnica. Una falla que todavía no está resuelta para quien usa la app no va en la tabla. El enlace a la vista previa (Deploy Preview de Netlify) va siempre en «Qué revisar en la vista previa».
-- **Descripción del PR:** un resumen de las fallas encontradas y cómo se solucionaron (tabla «Falla | Cómo se solucionó»), lo que se comprobó y qué revisar en la vista previa. Si el PR no corrige fallas, un resumen corto de qué cambia y por qué.
+- **Para quién se escribe el PR:** para quien usa la app, no para Carol. Sin mencionar a Carol (ni «aceptado por Carol»), sin detalles internos (Notion, nombres de archivos, secretos, pasos de construcción) y sin jerga técnica. Una falla que todavía no está resuelta para quien usa la app no va en la tabla. No lleva sección «Qué revisar en la vista previa»: solo una línea con el enlace a la vista previa (Deploy Preview de Netlify).
+- **Descripción del PR:** un resumen de las fallas encontradas y cómo se solucionaron (tabla «Falla | Cómo se solucionó»), lo que se comprobó y el enlace a la vista previa. Si el PR no corrige fallas, un resumen corto de qué cambia y por qué.
 - **Mensajes de commit:** primera línea con la versión y lo que se arregla o cambia; si hace falta, un cuerpo corto con la falla y su solución.
 - **Nunca** pongas en un commit ni en un PR las preguntas o mensajes de Carol ni comandos (p. ej. `node tools/validar.mjs`): se escribe «validación sin errores».
 - Termina con las líneas de atribución que pida la sesión.
