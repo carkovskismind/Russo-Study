@@ -36,4 +36,4 @@ Drive y compartir el **enlace**.
 - El APK se firma con una llave de **depuración** fija guardada en el secreto `ANDROID_DEBUG_KEYSTORE` del repositorio (el .keystore en base64, contraseña `android`, alias `androiddebugkey`). Con ella cada APK nuevo se instala encima del anterior. Si el secreto no existe, Gradle crea una llave distinta en cada build y hay que desinstalar antes de actualizar.
 - `versionCode` es el número de corrida del flujo y `versionName` la versión de la beta (en el flujo).
 - Recordatorio diario: plugin `@capacitor/local-notifications`; el aviso lo programa el propio aparato (no necesita servicios de Google ni servidor). Ícono chico: `res/drawable/ic_stat_ruso.xml`.
-- Probar en local (necesita JDK 17 y el SDK de Android): `cd android-app && npm ci && npx cap sync android && cd android && ./gradlew assembleDebug`.
+- Probar en local (necesita JDK 21 y el SDK de Android): `cd android-app && npm ci && npx cap sync android && cd android && ./gradlew assembleDebug`.
